@@ -67,7 +67,49 @@ def siteleri_tara():
         )
         page = context.new_page()
 
-        # 1. İLAN.GOV.TR (3. BOT - ILANGOV_TELEGRAM_TOKEN)
+        # 1. E-YAYGIN SİVAS HİJYEN KURSLARI - SADECE YÜZYÜZE EĞİTİM (1. BOT - TELEGRAM_TOKEN)
+        try:
+            eyaygin_url = "https://e-yaygin.meb.gov.tr/pagePrograms.aspx"
+            page.goto(eyaygin_url, timeout=60000, wait_until="domcontentloaded")
+            page.wait_for_timeout(4000)
+
+            arama_kutusu = page.locator("input[type='text']").first
+            if arama_kutusu.is_visible(timeout=3000):
+                arama_kutusu.fill("Hijyen")
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(4000)
+
+            satirlar = page.locator("table tr").all()
+            for satir in satirlar:
+                try:
+                    metin = " ".join(satir.inner_text().split())
+                    k_metin = kucult(metin)
+
+                    if "yüzyüze eğitim" not in k_metin:
+                        continue
+                    if "sivas" not in k_metin or "hijyen" not in k_metin:
+                        continue
+
+                    kurs_no_eslesme = re.search(r"\b\d{6,8}\b", metin)
+                    benzersiz_anahtar = kurs_no_eslesme.group(0) if kurs_no_eslesme else metin[:120]
+                    ilan_imzasi = hashlib.md5(f"EYAYGIN_YY:{benzersiz_anahtar}".encode("utf-8")).hexdigest()
+
+                    if ilan_imzasi not in gorulenler:
+                        gorulenler.add(ilan_imzasi)
+                        yeni_bulunan = True
+                        mesaj = (
+                            f"📚 YENİ YÜZYÜZE HİJYEN KURSU (e-Yaygın)\n"
+                            f"📍 Konum: Sivas / Merkez\n"
+                            f"📄 Detay: {metin}\n"
+                            f"🔗 Link: {eyaygin_url}"
+                        )
+                        telegram_gonder(mesaj, token=TELEGRAM_TOKEN)
+                except Exception:
+                    continue
+        except Exception as e:
+            print(f"e-Yaygın tarama hatası: {e}")
+
+        # 2. İLAN.GOV.TR (3. BOT - ILANGOV_TELEGRAM_TOKEN)
         try:
             ilan_url = "https://www.ilan.gov.tr/ilan/kategori/9/memur-alim-ilanlari"
             page.goto(ilan_url, timeout=60000, wait_until="domcontentloaded")
@@ -97,7 +139,7 @@ def siteleri_tara():
         except Exception as e:
             print(f"ilan.gov.tr hatası: {e}")
 
-        # 2. İŞKUR KAMU AÇIK İŞ İLANLARI (2. BOT - ISKUR_TELEGRAM_TOKEN)
+        # 3. İŞKUR KAMU AÇIK İŞ İLANLARI (2. BOT - ISKUR_TELEGRAM_TOKEN)
         try:
             iskur_url = "https://esube.iskur.gov.tr/istihdam/AcikisilanAra.aspx"
             page.goto(iskur_url, timeout=60000, wait_until="domcontentloaded")
@@ -138,7 +180,7 @@ def siteleri_tara():
         except Exception as e:
             print(f"İŞKUR tarama hatası: {e}")
 
-        # 3. SİVAS CUMHURİYET ÜNİVERSİTESİ DUYURULAR (4. BOT - SCU_TELEGRAM_TOKEN)
+        # 4. SİVAS CUMHURİYET ÜNİVERSİTESİ DUYURULAR (4. BOT - SCU_TELEGRAM_TOKEN)
         try:
             scu_url = "https://www.cumhuriyet.edu.tr/duyurular"
             page.goto(scu_url, timeout=60000, wait_until="domcontentloaded")
